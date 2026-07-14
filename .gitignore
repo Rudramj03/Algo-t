@@ -1,0 +1,13 @@
+# Secrets - live Zerodha broker credentials, never commit
+.env
+
+# Runtime data
+instance/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+
+# pip artifacts from unquoted `pip install pkg>=1.0`
+=*

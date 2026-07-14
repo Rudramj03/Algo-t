@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AlgoT — Intraday F&amp;O Engine{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body class="dark-theme">
+
+  <!-- Particle canvas background -->
+  <canvas id="particle-bg"></canvas>
+
+  <!-- Nav -->
+  <nav class="navbar glass-card" id="main-nav">
+    <div class="nav-brand">
+      <span class="brand-icon">⬡</span>
+      <span class="brand-name">AlgoT</span>
+      <span class="brand-tag">F&amp;O Engine</span>
+    </div>
+    <div class="nav-links">
+      <a href="/" class="nav-link {% if request.endpoint == 'welcome' %}active{% endif %}">Home</a>
+      <a href="/dashboard" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="/trades" class="nav-link {% if request.endpoint == 'trades' %}active{% endif %}">Trades</a>
+      <a href="/analysis" class="nav-link {% if request.endpoint == 'analysis' %}active{% endif %}">Analysis</a>
+    </div>
+    <div class="nav-status">
+      <div class="market-pill" id="market-status-pill">
+        <span class="pulse-dot" id="market-dot"></span>
+        <span id="market-status-text">Loading…</span>
+      </div>
+      <div class="zerodha-status" id="zerodha-pill">
+        <span id="zerodha-status-icon">○</span>
+        <span id="zerodha-status-text">Zerodha</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Live Price Ticker -->
+  <div class="ticker-bar" id="ticker-bar">
+    <div class="ticker-track" id="ticker-track">
+      <span class="ticker-item">NIFTY 50 <span class="ticker-price" id="ticker-nifty">—</span> <span class="ticker-chg" id="ticker-nifty-chg"></span></span>
+      <span class="ticker-sep">|</span>
+      <span class="ticker-item">SENSEX <span class="ticker-price" id="ticker-sensex">—</span> <span class="ticker-chg" id="ticker-sensex-chg"></span></span>
+      <span class="ticker-sep">|</span>
+      <span class="ticker-item">Trades Today: <span id="ticker-trades">0</span>/3</span>
+      <span class="ticker-sep">|</span>
+      <span class="ticker-item">P&amp;L Today: <span id="ticker-pnl" class="ticker-pnl">₹0.00</span></span>
+    </div>
+  </div>
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Toast container -->
+  <div id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+  <script src="/static/js/particles.js"></script>
+  <script src="/static/js/main.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

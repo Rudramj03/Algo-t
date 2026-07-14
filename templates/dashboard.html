@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AlgoT{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+
+  <!-- Top Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card glass-card {% if stats.total_pnl >= 0 %}stat-green{% else %}stat-red{% endif %}">
+      <div class="stat-label">Today's P&amp;L</div>
+      <div class="stat-value" id="stat-pnl">₹{{ "%.2f"|format(stats.total_pnl) }}</div>
+      <div class="stat-sub">{{ stats.win_count }}W / {{ stats.loss_count }}L</div>
+    </div>
+    <div class="stat-card glass-card">
+      <div class="stat-label">Trades Today</div>
+      <div class="stat-value" id="stat-trades">{{ stats.trade_count }} / 3</div>
+      <div class="stat-sub stat-sub-bar">
+        <div class="mini-bar"><div class="mini-bar-fill" style="width:{{ (stats.trade_count/3*100)|int }}%"></div></div>
+      </div>
+    </div>
+    <div class="stat-card glass-card">
+      <div class="stat-label">Daily Loss Limit</div>
+      <div class="stat-value">₹{{ "%.0f"|format(stats.daily_loss_limit) }}</div>
+      <div class="stat-sub">Cumulative: ₹{{ "%.0f"|format(stats.cumulative_profit) }}</div>
+    </div>
+    <div class="stat-card glass-card {% if stats.trading_halted %}stat-red stat-halted{% endif %}">
+      <div class="stat-label">Engine Status</div>
+      <div class="stat-value engine-status" id="engine-status">
+        {% if stats.trading_halted %}
+          <span class="status-halted">⏸ HALTED</span>
+        {% elif is_market_open %}
+          <span class="status-live pulse-status">● LIVE</span>
+        {% else %}
+          <span class="status-closed">◌ CLOSED</span>
+        {% endif %}
+      </div>
+      <div class="stat-sub" id="market-time-sub"></div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="charts-row">
+
+    <!-- Nifty Chart -->
+    <div class="chart-panel glass-card">
+      <div class="chart-header">
+        <div class="chart-title-row">
+          <span class="chart-title">NIFTY 50</span>
+          <span class="chart-price" id="nifty-price">
+            {{ market_data.nifty.price if market_data.nifty else '—' }}
+          </span>
+          <span class="chart-change" id="nifty-change"></span>
+        </div>
+        <div class="chart-controls">
+          <button class="tf-btn active" data-symbol="nifty" data-interval="5">5m</button>
+          <button class="tf-btn" data-symbol="nifty" data-interval="15">15m</button>
+          <button class="tf-btn" data-symbol="nifty" data-interval="60">1h</button>
+          <button class="tf-btn" data-symbol="nifty" data-interval="D">1D</button>
+          <button class="maximize-btn" data-symbol="nifty" data-name="NIFTY 50" title="Maximize chart">⛶</button>
+        </div>
+      </div>
+      <div id="nifty-chart" class="chart-container"></div>
+    </div>
+
+    <!-- Sensex Chart -->
+    <div class="chart-panel glass-card">
+      <div class="chart-header">
+        <div class="chart-title-row">
+          <span class="chart-title">BSE SENSEX</span>
+          <span class="chart-price" id="sensex-price">
+            {{ market_data.sensex.price if market_data.sensex else '—' }}
+          </span>
+          <span class="chart-change" id="sensex-change"></span>
+        </div>
+        <div class="chart-controls">
+          <button class="tf-btn active" data-symbol="sensex" data-interval="5">5m</button>
+          <button class="tf-btn" data-symbol="sensex" data-interval="15">15m</button>
+          <button class="tf-btn" data-symbol="sensex" data-interval="60">1h</button>
+          <button class="tf-btn" data-symbol="sensex" data-interval="D">1D</button>
+          <button class="maximize-btn" data-symbol="sensex" data-name="BSE SENSEX" title="Maximize chart">⛶</button>
+        </div>
+      </div>
+      <div id="sensex-chart" class="chart-container"></div>
+    </div>
+
+  </div>
+
+  <!-- Chart Maximize Modal -->
+  <div id="chart-modal" class="chart-modal" role="dialog" aria-modal="true">
+    <div class="chart-modal-inner">
+      <div class="chart-modal-header">
+        <span class="chart-modal-title" id="modal-title">NIFTY 50</span>
+        <div class="chart-modal-controls">
+          <button class="tf-btn active modal-tf-btn" data-interval="5">5m</button>
+          <button class="tf-btn modal-tf-btn" data-interval="15">15m</button>
+          <button class="tf-btn modal-tf-btn" data-interval="60">1h</button>
+          <button class="tf-btn modal-tf-btn" data-interval="D">1D</button>
+          <button class="tf-btn modal-tf-btn" data-interval="W">1W</button>
+          <button class="close-modal-btn" id="close-modal" title="Close">✕</button>
+        </div>
+      </div>
+      <div id="modal-chart-container" class="modal-chart-container"></div>
+    </div>
+  </div>
+
+  <!-- Middle Row: OI Panel + Signals + Open Trades -->
+  <div class="middle-row">
+
+    <!-- OI / PCR Panel -->
+    <div class="oi-panel glass-card">
+      <div class="panel-header">
+        <span class="panel-title">OI &amp; PCR Analysis</span>
+        <span class="panel-refresh" id="oi-refresh-time"></span>
+      </div>
+      <div class="oi-grid" id="oi-grid">
+        <div class="oi-item">
+          <div class="oi-label">PCR</div>
+          <div class="oi-value" id="oi-pcr">—</div>
+          <div class="oi-bias" id="oi-bias"></div>
+        </div>
+        <div class="oi-item">
+          <div class="oi-label">Max Call OI (Resistance)</div>
+          <div class="oi-value strike-red" id="oi-call-strike">—</div>
+          <div class="oi-sub" id="oi-call-oi">—</div>
+        </div>
+        <div class="oi-item">
+          <div class="oi-label">Max Put OI (Support)</div>
+          <div class="oi-value strike-green" id="oi-put-strike">—</div>
+          <div class="oi-sub" id="oi-put-oi">—</div>
+        </div>
+        <div class="oi-item">
+          <div class="oi-label">Expiry</div>
+          <div class="oi-value" id="oi-expiry">—</div>
+        </div>
+      </div>
+      <!-- OI Bar Chart -->
+      <div class="oi-bar-section">
+        <div class="oi-bar-label">Call OI vs Put OI</div>
+        <div class="oi-bar-track">
+          <div class="oi-bar-call" id="oi-bar-call"></div>
+          <div class="oi-bar-put" id="oi-bar-put"></div>
+        </div>
+        <div class="oi-bar-labels">
+          <span>CALL <span id="oi-call-pct">50%</span></span>
+          <span>PUT <span id="oi-put-pct">50%</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Signal Feed -->
+    <div class="signal-panel glass-card">
+      <div class="panel-header">
+        <span class="panel-title">⚡ Signal Feed</span>
+        <span class="signal-count" id="signal-count">0 signals</span>
+      </div>
+      <div class="signal-list" id="signal-list">
+        {% for sig in recent_signals %}
+        <div class="signal-item signal-{{ sig.direction|lower if sig.direction else 'neutral' }}">
+          <div class="sig-row">
+            <span class="sig-type">{{ sig.signal_type }}</span>
+            <span class="sig-dir {{ 'sig-long' if sig.direction == 'LONG' else 'sig-short' }}">
+              {{ '▲ LONG' if sig.direction == 'LONG' else '▼ SHORT' }}
+            </span>
+            <span class="sig-tf">{{ sig.timeframe }}</span>
+          </div>
+          <div class="sig-row sig-row-sub">
+            <span class="sig-sym">{{ sig.symbol }}</span>
+            <span class="sig-strength">
+              <span class="strength-bar" style="width:{{ (sig.strength * 60)|int }}px"></span>
+              {{ "%.0f"|format(sig.strength * 100) }}%
+            </span>
+            <span class="sig-time">{{ sig.timestamp[:16] if sig.timestamp else '' }}</span>
+          </div>
+        </div>
+        {% else %}
+        <div class="signal-empty">No signals yet. Market analysis running...</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Open Trades -->
+    <div class="open-trades-panel glass-card">
+      <div class="panel-header">
+        <span class="panel-title">Open Positions</span>
+        <span class="trade-count-badge" id="open-count">{{ open_trades|length }}</span>
+      </div>
+      <div id="open-trades-list">
+        {% for trade in open_trades %}
+        <div class="open-trade-card trade-{{ trade.direction|lower }}" id="trade-{{ trade.id }}">
+          <div class="trade-top-row">
+            <span class="trade-sym">{{ trade.symbol }}</span>
+            <span class="trade-dir {{ 'dir-long' if trade.direction == 'BUY' else 'dir-short' }}">
+              {{ '↑ BUY' if trade.direction == 'BUY' else '↓ SELL' }}
+            </span>
+            <span class="trade-strat">{{ trade.strategy }}</span>
+          </div>
+          <div class="trade-levels">
+            <div class="level-item">
+              <div class="level-label">Entry</div>
+              <div class="level-val">{{ trade.entry_price }}</div>
+            </div>
+            <div class="level-item level-sl">
+              <div class="level-label">SL</div>
+              <div class="level-val red-val">{{ trade.sl_price }}</div>
+            </div>
+            <div class="level-item level-tgt">
+              <div class="level-label">Target</div>
+              <div class="level-val green-val">{{ trade.target_price }}</div>
+            </div>
+          </div>
+          <div class="trade-pnl-row">
+            <span class="trade-qty">Qty: {{ trade.qty }}</span>
+            <span class="live-pnl" id="pnl-{{ trade.id }}">P&amp;L: —</span>
+          </div>
+        </div>
+        {% else %}
+        <div class="no-trades-msg">No open positions</div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Recent Trades Table -->
+  <div class="trades-section glass-card">
+    <div class="panel-header">
+      <span class="panel-title">Today's Trades</span>
+      <a href="/trades" class="view-all-link">View All →</a>
+    </div>
+    <div class="trades-table-wrap">
+      <table class="trades-table" id="trades-table">
+        <thead>
+          <tr>
+            <th>Time</th><th>Symbol</th><th>Strategy</th>
+            <th>Dir</th><th>Entry</th><th>Exit</th>
+            <th>SL</th><th>Target</th><th>Qty</th>
+            <th>P&amp;L</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="trades-tbody">
+          {% for trade in recent_trades %}
+          <tr class="trade-row {{ 'row-profit' if trade.pnl > 0 else ('row-loss' if trade.pnl < 0 else '') }}">
+            <td class="mono">{{ trade.timestamp[:16] if trade.timestamp else '—' }}</td>
+            <td>{{ trade.symbol }}</td>
+            <td><span class="strat-tag">{{ trade.strategy }}</span></td>
+            <td class="{{ 'td-long' if trade.direction == 'BUY' else 'td-short' }}">{{ trade.direction }}</td>
+            <td class="mono">{{ trade.entry_price }}</td>
+            <td class="mono">{{ trade.exit_price or '—' }}</td>
+            <td class="mono red-val">{{ trade.sl_price }}</td>
+            <td class="mono green-val">{{ trade.target_price }}</td>
+            <td>{{ trade.qty }}</td>
+            <td class="mono {{ 'profit-val' if trade.pnl > 0 else ('loss-val' if trade.pnl < 0 else '') }}">
+              {{ ('₹%.2f'|format(trade.pnl)) if trade.pnl else '—' }}
+            </td>
+            <td><span class="status-badge status-{{ trade.status|lower }}">{{ trade.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="11" class="no-data">No trades today</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/lightweight-charts.min.js"></script>
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

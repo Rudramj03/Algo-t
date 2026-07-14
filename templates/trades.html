@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Trade History — AlgoT{% endblock %}
+
+{% block content %}
+<div class="trades-page">
+
+  <div class="page-header">
+    <h2 class="page-title">Trade History</h2>
+    <div class="page-header-actions">
+      <a href="/dashboard" class="btn btn-outline btn-sm">← Dashboard</a>
+    </div>
+  </div>
+
+  <!-- Daily Stats Cards -->
+  <div class="daily-stats-row">
+    {% for day in daily_stats[:7] %}
+    <div class="day-card glass-card {{ 'day-profit' if day.total_pnl >= 0 else 'day-loss' }}">
+      <div class="day-date">{{ day.date }}</div>
+      <div class="day-pnl {{ 'profit-val' if day.total_pnl >= 0 else 'loss-val' }}">
+        {{ ('₹+%.2f'|format(day.total_pnl)) if day.total_pnl >= 0 else ('₹%.2f'|format(day.total_pnl)) }}
+      </div>
+      <div class="day-trades">{{ day.trade_count }} trades · {{ day.win_count }}W {{ day.loss_count }}L</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Full Trades Table -->
+  <div class="glass-card trades-full-card">
+    <div class="panel-header">
+      <span class="panel-title">All Trades</span>
+      <span class="total-count">{{ trades.total }} total</span>
+    </div>
+    <div class="trades-table-wrap">
+      <table class="trades-table trades-table-full">
+        <thead>
+          <tr>
+            <th>#</th><th>Date/Time</th><th>Symbol</th>
+            <th>Strategy</th><th>Dir</th>
+            <th>Entry</th><th>SL</th><th>Target</th>
+            <th>Exit</th><th>Qty</th>
+            <th>Fib</th><th>PCR</th>
+            <th>P&amp;L</th><th>R:R</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in trades.items %}
+          <tr class="trade-row {{ 'row-profit' if trade.pnl > 0 else ('row-loss' if trade.pnl < 0 else '') }}">
+            <td class="mono">{{ trade.id }}</td>
+            <td class="mono">{{ trade.timestamp.strftime('%d %b %H:%M') if trade.timestamp else '—' }}</td>
+            <td><span class="sym-badge">{{ trade.symbol }}</span></td>
+            <td><span class="strat-tag">{{ trade.strategy }}</span></td>
+            <td class="{{ 'td-long' if trade.direction == 'BUY' else 'td-short' }}">
+              {{ '↑' if trade.direction == 'BUY' else '↓' }} {{ trade.direction }}
+            </td>
+            <td class="mono">{{ trade.entry_price }}</td>
+            <td class="mono red-val">{{ trade.sl_price }}</td>
+            <td class="mono green-val">{{ trade.target_price }}</td>
+            <td class="mono">{{ trade.exit_price or '—' }}</td>
+            <td>{{ trade.qty }}</td>
+            <td class="mono">{{ trade.fib_level or '—' }}</td>
+            <td class="mono">{{ '%.2f'|format(trade.pcr_at_entry) if trade.pcr_at_entry else '—' }}</td>
+            <td class="mono {{ 'profit-val' if trade.pnl > 0 else ('loss-val' if trade.pnl < 0 else '') }}">
+              {% if trade.pnl %}
+                {{ ('₹+%.2f'|format(trade.pnl)) if trade.pnl >= 0 else ('₹%.2f'|format(trade.pnl)) }}
+              {% else %}—{% endif %}
+            </td>
+            <td class="mono">
+              {% if trade.entry_price and trade.sl_price and trade.target_price %}
+                {% set risk = (trade.entry_price - trade.sl_price)|abs %}
+                {% set reward = (trade.target_price - trade.entry_price)|abs %}
+                {% if risk > 0 %}{{ '%.1f'|format(reward/risk) }}:1{% else %}—{% endif %}
+              {% else %}—{% endif %}
+            </td>
+            <td><span class="status-badge status-{{ trade.status|lower }}">{{ trade.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="15" class="no-data">No trades found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if trades.pages > 1 %}
+    <div class="pagination">
+      {% if trades.has_prev %}
+        <a href="?page={{ trades.prev_num }}" class="page-btn">← Prev</a>
+      {% endif %}
+      {% for p in trades.iter_pages() %}
+        {% if p %}
+          <a href="?page={{ p }}" class="page-btn {{ 'page-active' if p == trades.page else '' }}">{{ p }}</a>
+        {% else %}
+          <span class="page-ellipsis">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if trades.has_next %}
+        <a href="?page={{ trades.next_num }}" class="page-btn">Next →</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

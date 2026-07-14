@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Analysis — AlgoT{% endblock %}
+
+{% block content %}
+<div class="analysis-page">
+
+  <div class="page-header">
+    <h2 class="page-title">Market Analysis</h2>
+    <div class="page-header-actions">
+      <a href="/dashboard" class="btn btn-outline btn-sm">← Dashboard</a>
+      <button class="btn btn-primary btn-sm" id="refresh-analysis">↺ Refresh</button>
+    </div>
+  </div>
+
+  <div class="analysis-grid">
+
+    <!-- OI Full Panel -->
+    <div class="analysis-card glass-card">
+      <div class="panel-header">
+        <span class="panel-title">Open Interest Analysis — Nifty</span>
+      </div>
+      <div class="oi-full-grid" id="oi-full-grid">
+        <div class="oi-stat-row">
+          <div class="oi-stat">
+            <div class="oi-stat-label">PCR (Put-Call Ratio)</div>
+            <div class="oi-stat-val {{ 'val-green' if oi_data.pcr > 1 else 'val-red' }}" id="an-pcr">
+              {{ '%.3f'|format(oi_data.pcr) if oi_data and oi_data.pcr else '—' }}
+            </div>
+            <div class="oi-stat-desc">
+              {% if oi_data and oi_data.pcr %}
+                {% if oi_data.pcr > 1.2 %}<span class="bullish-tag">Bullish Bias</span>
+                {% elif oi_data.pcr < 0.8 %}<span class="bearish-tag">Bearish Bias</span>
+                {% else %}<span class="neutral-tag">Neutral</span>{% endif %}
+              {% endif %}
+            </div>
+          </div>
+          <div class="oi-stat">
+            <div class="oi-stat-label">Spot</div>
+            <div class="oi-stat-val" id="an-spot">
+              {{ oi_data.spot if oi_data and oi_data.spot else '—' }}
+            </div>
+          </div>
+          <div class="oi-stat">
+            <div class="oi-stat-label">Expiry</div>
+            <div class="oi-stat-val" id="an-expiry">
+              {{ oi_data.expiry if oi_data and oi_data.expiry else '—' }}
+            </div>
+          </div>
+        </div>
+        <div class="oi-levels-row">
+          <div class="level-box resistance-box">
+            <div class="level-box-label">Key Resistance</div>
+            <div class="level-box-val" id="an-resistance">
+              {{ oi_data.max_call_strike if oi_data else '—' }}
+            </div>
+            <div class="level-box-sub">Max Call OI: {{ '{:,.0f}'.format(oi_data.max_call_oi) if oi_data and oi_data.max_call_oi else '—' }}</div>
+          </div>
+          <div class="level-box support-box">
+            <div class="level-box-label">Key Support</div>
+            <div class="level-box-val" id="an-support">
+              {{ oi_data.max_put_strike if oi_data else '—' }}
+            </div>
+            <div class="level-box-sub">Max Put OI: {{ '{:,.0f}'.format(oi_data.max_put_oi) if oi_data and oi_data.max_put_oi else '—' }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fibonacci Levels -->
+    <div class="analysis-card glass-card">
+      <div class="panel-header">
+        <span class="panel-title">Fibonacci Retracement Levels</span>
+      </div>
+      <div class="fib-controls">
+        <label>Swing High <input type="number" id="fib-high" placeholder="24800" class="fib-input"></label>
+        <label>Swing Low <input type="number" id="fib-low" placeholder="24200" class="fib-input"></label>
+        <button class="btn btn-primary btn-sm" id="calc-fib">Calculate</button>
+      </div>
+      <div class="fib-levels" id="fib-levels">
+        <div class="fib-hint">Enter swing high and low to compute Fibonacci levels.</div>
+      </div>
+    </div>
+
+    <!-- Strategy Guide -->
+    <div class="analysis-card glass-card strategy-guide-card">
+      <div class="panel-header">
+        <span class="panel-title">Strategy Reference</span>
+      </div>
+      <div class="strategy-guide">
+        <div class="strat-guide-item">
+          <div class="sg-num">01</div>
+          <div class="sg-body">
+            <div class="sg-title">15m 7 EMA Touch</div>
+            <div class="sg-desc">When a 15m candle touches the 7 EMA, verify with PCR &lt; 0.8 (long) or &gt; 1.2 (short), check if near max-OI support/resistance. Enter with Fibonacci target. SL = 10-15 pts Nifty.</div>
+          </div>
+        </div>
+        <div class="strat-guide-item">
+          <div class="sg-num">02</div>
+          <div class="sg-body">
+            <div class="sg-title">EMA Break → 5m Retrace</div>
+            <div class="sg-desc">When 15m candle closes above/below 7 EMA decisively, switch to 5m and wait for price to retrace back to 5m 7 EMA. Enter on the retrace, target previous structure.</div>
+          </div>
+        </div>
+        <div class="strat-guide-item">
+          <div class="sg-num">03</div>
+          <div class="sg-body">
+            <div class="sg-title">Consolidation Breakout</div>
+            <div class="sg-desc">If market consolidates in a zone (range &lt; 0.5%), wait for breakout/breakdown candle close. 1h 7 EMA serves as target. SL = just inside the range.</div>
+          </div>
+        </div>
+        <div class="strat-guide-item">
+          <div class="sg-num">04</div>
+          <div class="sg-body">
+            <div class="sg-title">OI Fibonacci</div>
+            <div class="sg-desc">Find the highest OI option strike. Compute Fibonacci inside that zone (from max-put to max-call). Use 38.2% for long entry, 61.8% for short entry. Target is the opposite extreme.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Calculator -->
+    <div class="analysis-card glass-card">
+      <div class="panel-header">
+        <span class="panel-title">Risk Calculator</span>
+      </div>
+      <div class="risk-calc">
+        <label>Capital (₹) <input type="number" id="rc-capital" value="50000" class="fib-input"></label>
+        <label>Entry Price <input type="number" id="rc-entry" placeholder="24500" class="fib-input"></label>
+        <label>Stop Loss <input type="number" id="rc-sl" placeholder="24488" class="fib-input"></label>
+        <label>Target <input type="number" id="rc-target" placeholder="24530" class="fib-input"></label>
+        <button class="btn btn-primary btn-sm" id="calc-risk">Calculate</button>
+      </div>
+      <div class="risk-result" id="risk-result"></div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/analysis.js"></script>
+{% endblock %}

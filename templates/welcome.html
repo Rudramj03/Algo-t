@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}AlgoT — Welcome{% endblock %}
+
+{% block content %}
+<div class="welcome-page">
+
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="hero-content">
+      <div class="hero-badge animate-fade-in">
+        <span class="badge-dot"></span>
+        Intraday F&amp;O Intelligence
+      </div>
+      <h1 class="hero-title animate-slide-up">
+        <span class="title-line">Trade Smarter.</span>
+        <span class="title-line gradient-text">Not Harder.</span>
+      </h1>
+      <p class="hero-sub animate-fade-in-delay">
+        AI-powered algo engine for Nifty50 &amp; Sensex — 7 EMA strategies,
+        OI analysis, Fibonacci precision, real-time execution via Zerodha.
+      </p>
+
+      <!-- Animated Quote -->
+      <div class="quote-card glass-card animate-fade-in-delay2" id="quote-card">
+        <div class="quote-icon">"</div>
+        <p class="quote-text" id="quote-text">{{ quote.quote }}</p>
+        <p class="quote-author" id="quote-author">— {{ quote.author }}</p>
+        <div class="quote-progress" id="quote-progress"></div>
+      </div>
+
+      <!-- CTA Buttons -->
+      <div class="hero-cta animate-fade-in-delay3">
+        <a href="/dashboard" class="btn btn-primary btn-glow">
+          <span>Launch Dashboard</span>
+          <span class="btn-arrow">→</span>
+        </a>
+        {% if not connected %}
+        <a href="/zerodha/login" class="btn btn-outline">
+          <span class="zerodha-z">Z</span>
+          Connect Zerodha
+        </a>
+        {% else %}
+        <span class="btn btn-success-static">
+          <span>✓</span> Zerodha Connected
+        </span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right Panel: Stats Preview -->
+    <div class="hero-right animate-slide-left">
+      <div class="strategy-cards">
+        <div class="strat-card glass-card" data-delay="0">
+          <div class="strat-icon">〜</div>
+          <div class="strat-info">
+            <div class="strat-name">7 EMA Touch</div>
+            <div class="strat-desc">15m candle + PCR + OI confluence</div>
+          </div>
+          <div class="strat-badge">15m</div>
+        </div>
+        <div class="strat-card glass-card" data-delay="100">
+          <div class="strat-icon">↗</div>
+          <div class="strat-info">
+            <div class="strat-name">EMA Break Retrace</div>
+            <div class="strat-desc">15m break → 5m retracement entry</div>
+          </div>
+          <div class="strat-badge">5m</div>
+        </div>
+        <div class="strat-card glass-card" data-delay="200">
+          <div class="strat-icon">◈</div>
+          <div class="strat-info">
+            <div class="strat-name">Consolidation BO</div>
+            <div class="strat-desc">Zone breakout, 1h EMA target</div>
+          </div>
+          <div class="strat-badge">1h</div>
+        </div>
+        <div class="strat-card glass-card" data-delay="300">
+          <div class="strat-icon">◎</div>
+          <div class="strat-info">
+            <div class="strat-name">OI Fibonacci</div>
+            <div class="strat-desc">High OI option → Fib entry &amp; target</div>
+          </div>
+          <div class="strat-badge">OI</div>
+        </div>
+      </div>
+
+      <!-- Live Mini Stats -->
+      <div class="mini-stats glass-card">
+        <div class="mini-stat">
+          <div class="mini-stat-label">Max Trades / Day</div>
+          <div class="mini-stat-value">3</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Capital Usage</div>
+          <div class="mini-stat-value">90%</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Nifty SL</div>
+          <div class="mini-stat-value">10-15 pts</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Daily Loss Limit</div>
+          <div class="mini-stat-value">₹1500-2000</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Animated Floating Orbs -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <!-- Scroll indicator -->
+  <div class="scroll-hint animate-bounce">
+    <span>↓</span>
+    <span class="scroll-hint-text">Scroll to explore</span>
+  </div>
+
+  <!-- Features strip -->
+  <section class="features-strip">
+    <div class="feat">
+      <span class="feat-icon">📊</span>
+      <span>Live Charts</span>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🎯</span>
+      <span>Auto Entry &amp; SL</span>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🔢</span>
+      <span>Fibonacci Targets</span>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">📈</span>
+      <span>PCR &amp; OI Scan</span>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🛡️</span>
+      <span>Risk Management</span>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">⚡</span>
+      <span>Real-time Signals</span>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/welcome.js"></script>
+{% endblock %}
