@@ -8,6 +8,7 @@ logs/
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # pip artifacts from unquoted `pip install pkg>=1.0`
 =*
