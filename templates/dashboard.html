@@ -240,19 +240,19 @@
         <tbody id="trades-tbody">
           {% for trade in recent_trades %}
           <tr class="trade-row {{ 'row-profit' if trade.pnl > 0 else ('row-loss' if trade.pnl < 0 else '') }}">
-            <td class="mono">{{ trade.timestamp[:16] if trade.timestamp else '—' }}</td>
-            <td>{{ trade.symbol }}</td>
-            <td><span class="strat-tag">{{ trade.strategy }}</span></td>
-            <td class="{{ 'td-long' if trade.direction == 'BUY' else 'td-short' }}">{{ trade.direction }}</td>
-            <td class="mono">{{ trade.entry_price }}</td>
-            <td class="mono">{{ trade.exit_price or '—' }}</td>
-            <td class="mono red-val">{{ trade.sl_price }}</td>
-            <td class="mono green-val">{{ trade.target_price }}</td>
-            <td>{{ trade.qty }}</td>
-            <td class="mono {{ 'profit-val' if trade.pnl > 0 else ('loss-val' if trade.pnl < 0 else '') }}">
+            <td class="mono" data-label="Time">{{ trade.timestamp[:16] if trade.timestamp else '—' }}</td>
+            <td data-label="Symbol">{{ trade.symbol }}</td>
+            <td data-label="Strategy"><span class="strat-tag">{{ trade.strategy }}</span></td>
+            <td class="{{ 'td-long' if trade.direction == 'BUY' else 'td-short' }}" data-label="Direction">{{ trade.direction }}</td>
+            <td class="mono" data-label="Entry">{{ trade.entry_price }}</td>
+            <td class="mono" data-label="Exit">{{ trade.exit_price or '—' }}</td>
+            <td class="mono red-val" data-label="Stop Loss">{{ trade.sl_price }}</td>
+            <td class="mono green-val" data-label="Target">{{ trade.target_price }}</td>
+            <td data-label="Qty">{{ trade.qty }}</td>
+            <td class="mono {{ 'profit-val' if trade.pnl > 0 else ('loss-val' if trade.pnl < 0 else '') }}" data-label="P&amp;L">
               {{ ('₹%.2f'|format(trade.pnl)) if trade.pnl else '—' }}
             </td>
-            <td><span class="status-badge status-{{ trade.status|lower }}">{{ trade.status }}</span></td>
+            <td data-label="Status"><span class="status-badge status-{{ trade.status|lower }}">{{ trade.status }}</span></td>
           </tr>
           {% else %}
           <tr><td colspan="11" class="no-data">No trades today</td></tr>

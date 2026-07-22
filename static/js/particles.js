@@ -2,15 +2,32 @@
 (function () {
   const canvas = document.getElementById('particle-bg');
   if (!canvas) return;
+
+  // Respect users who ask for reduced motion — render nothing, save the CPU.
+  const reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) return;
+
+  // Mobile / touch devices: fewer particles and no O(n²) connection lines,
+  // which is the expensive part. Keeps phones cool and the battery alive.
+  const isMobile = (window.matchMedia &&
+    window.matchMedia('(max-width: 860px), (pointer: coarse)').matches);
+
   const ctx = canvas.getContext('2d');
   let W, H, particles = [];
-  const N = 60;
+  const N = isMobile ? 24 : 60;
+  const drawLines = !isMobile;
+  const LINK_DIST = 120;
 
+  let resizeTimer;
   function resize() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 150);
+  });
   resize();
 
   function rand(min, max) { return Math.random() * (max - min) + min; }
@@ -42,8 +59,8 @@
         const dx = particles[i].x - particles[j].x;
         const dy = particles[i].y - particles[j].y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 120) {
-          const alpha = (1 - dist / 120) * 0.08;
+        if (dist < LINK_DIST) {
+          const alpha = (1 - dist / LINK_DIST) * 0.08;
           ctx.strokeStyle = `rgba(99,179,237,${alpha})`;
           ctx.lineWidth = 0.8;
           ctx.beginPath();
@@ -55,6 +72,7 @@
     }
   }
 
+  let rafId = null;
   function frame() {
     ctx.clearRect(0, 0, W, H);
     particles.forEach(p => {
@@ -64,8 +82,19 @@
       ctx.fillStyle = `hsla(${p.hue},70%,60%,${p.alpha})`;
       ctx.fill();
     });
-    drawConnections();
-    requestAnimationFrame(frame);
+    if (drawLines) drawConnections();
+    rafId = requestAnimationFrame(frame);
   }
-  frame();
+
+  function start() { if (rafId === null) frame(); }
+  function stop() {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  // Don't burn cycles animating an off-screen tab.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop(); else start();
+  });
+
+  start();
 })();

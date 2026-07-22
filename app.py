@@ -1,9 +1,11 @@
 """Main Flask application for Algo Trading Dashboard."""
 import os
 import json
+import hmac
 import logging
 import threading
 import time as _time
+from functools import wraps
 from datetime import datetime, date, timedelta
 
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
@@ -157,6 +159,31 @@ def background_loop():
         _time.sleep(30)  # refresh every 30 seconds
 
 
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+def require_api_token(f):
+    """Guard order-placing endpoints with the shared ``API_TOKEN`` secret.
+
+    Callers must send it in the ``X-API-Token`` header. If ``API_TOKEN`` is not
+    configured the endpoint stays open (for backward compatibility) but logs a
+    loud warning — set the token in production so live orders can't be placed by
+    anyone who can reach the host.
+    """
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        expected = app.config.get('API_TOKEN', '')
+        if not expected:
+            log.warning('API_TOKEN not set — %s is UNAUTHENTICATED; '
+                        'set API_TOKEN to secure live-trading endpoints.',
+                        request.path)
+            return f(*args, **kwargs)
+        provided = request.headers.get('X-API-Token', '')
+        if not (provided and hmac.compare_digest(provided, expected)):
+            return jsonify({'error': 'unauthorized'}), 401
+        return f(*args, **kwargs)
+    return wrapper
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @app.route('/')
@@ -246,6 +273,7 @@ def api_oi():
 
 
 @app.route('/api/trade', methods=['POST'])
+@require_api_token
 def api_place_trade():
     data = request.json or {}
     with app.app_context():
@@ -277,10 +305,16 @@ def api_place_trade():
 
 
 @app.route('/api/trade/<int:trade_id>/close', methods=['POST'])
+@require_api_token
 def api_close_trade(trade_id):
     data = request.json or {}
     with app.app_context():
         trade = Trade.query.get_or_404(trade_id)
+        # Guard against double-close: re-closing would add the P&L to the daily
+        # stats a second time and could wrongly trip the trading halt.
+        if trade.status != 'OPEN':
+            return jsonify({'error': 'trade is not open',
+                            'status': trade.status}), 409
         trade.exit_price = data.get('exit_price', trade.entry_price)
         multiplier = 1 if trade.direction == 'BUY' else -1
         trade.pnl = round((trade.exit_price - trade.entry_price) * multiplier * trade.qty, 2)

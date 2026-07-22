@@ -1,5 +1,8 @@
 # Secrets - live Zerodha broker credentials, never commit
 .env
+.env.bak.*
+# .env.enc is the AES-256 encrypted backup of live broker creds — keep it local, never push
+.env.enc
 
 # Runtime data
 instance/

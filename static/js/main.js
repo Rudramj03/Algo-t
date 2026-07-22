@@ -1,5 +1,14 @@
 /* Main shared logic: Socket.IO, nav status, ticker, toasts */
-const socket = io();
+// Resilient socket init: if the socket.io CDN is blocked/slow/unreachable,
+// `io` is undefined. Falling back to a no-op stub keeps the rest of the UI
+// (theme toggle, mobile nav, ticker) alive instead of the whole script
+// throwing on load. Live updates simply won't fire until the CDN is available.
+const socket = (typeof io !== 'undefined')
+  ? io()
+  : { on() {}, emit() {}, off() {} };
+if (typeof io === 'undefined') {
+  console.warn('[AlgoT] socket.io failed to load — live updates disabled, UI still functional.');
+}
 let todayStats = {};
 
 // ── Socket event handlers ─────────────────────────────────────────
@@ -249,8 +258,52 @@ function fmt(n, dec = 2) {
 }
 function pad(n) { return String(n).padStart(2, '0'); }
 
+// ── Theme toggle ──────────────────────────────────────────────────
+function setTheme(theme) {
+  document.body.classList.remove('dark-theme', 'light-theme');
+  document.body.classList.add(theme + '-theme');
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem('algot-theme', theme); } catch (e) {}
+  // Let charts/widgets know so they can restyle if listening
+  document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+}
+function initThemeToggle() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const current = document.body.classList.contains('light-theme') ? 'light' : 'dark';
+    setTheme(current === 'light' ? 'dark' : 'light');
+  });
+}
+
+// ── Mobile nav toggle ─────────────────────────────────────────────
+function initMobileNav() {
+  const toggle = document.getElementById('nav-toggle');
+  const nav = document.getElementById('main-nav');
+  const links = document.getElementById('nav-links');
+  const backdrop = document.getElementById('nav-backdrop');
+  if (!toggle || !nav) return;
+
+  const setOpen = (open) => {
+    nav.classList.toggle('nav-open', open);
+    if (backdrop) backdrop.classList.toggle('show', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.body.classList.toggle('nav-locked', open);
+  };
+
+  toggle.addEventListener('click', () => setOpen(!nav.classList.contains('nav-open')));
+  if (backdrop) backdrop.addEventListener('click', () => setOpen(false));
+  // Close after choosing a destination
+  if (links) links.querySelectorAll('.nav-link').forEach(a => a.addEventListener('click', () => setOpen(false)));
+  // Close on Escape and when resizing up to desktop
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  window.addEventListener('resize', () => { if (window.innerWidth > 860) setOpen(false); });
+}
+
 // ── Init ──────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  initThemeToggle();
+  initMobileNav();
   refreshStats();
   setInterval(refreshStats, 30000);
 });

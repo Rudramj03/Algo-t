@@ -1,19 +1,34 @@
 /* Lightweight Charts — data from /api/candles + background candle_update */
 
-const CHART_OPTS = {
-  layout: { background: { color: '#080c14' }, textColor: '#94a3b8' },
-  grid: {
-    vertLines: { color: 'rgba(148,163,184,0.06)' },
-    horzLines: { color: 'rgba(148,163,184,0.06)' },
-  },
-  crosshair: { mode: 1 },
-  rightPriceScale: { borderColor: 'rgba(148,163,184,0.15)' },
-  timeScale: {
-    borderColor: 'rgba(148,163,184,0.15)',
-    timeVisible: true,
-    secondsVisible: false,
-  },
-};
+// Theme-aware chart options (recomputed on theme change)
+function chartTheme() {
+  const light = document.body.classList.contains('light-theme');
+  return {
+    layout: {
+      background: { color: light ? '#ffffff' : '#0a0f1a' },
+      textColor: light ? '#4a5a72' : '#94a3b8',
+    },
+    grid: {
+      vertLines: { color: light ? 'rgba(30,64,124,0.06)' : 'rgba(148,163,184,0.06)' },
+      horzLines: { color: light ? 'rgba(30,64,124,0.06)' : 'rgba(148,163,184,0.06)' },
+    },
+    crosshair: { mode: 1 },
+    rightPriceScale: { borderColor: light ? 'rgba(30,64,124,0.15)' : 'rgba(148,163,184,0.15)' },
+    timeScale: {
+      borderColor: light ? 'rgba(30,64,124,0.15)' : 'rgba(148,163,184,0.15)',
+      timeVisible: true,
+      secondsVisible: false,
+    },
+  };
+}
+// Repaint all live charts when the theme toggles
+document.addEventListener('themechange', () => {
+  const opts = chartTheme();
+  for (const sym of Object.keys(charts)) {
+    if (charts[sym] && charts[sym].chart) charts[sym].chart.applyOptions(opts);
+  }
+  if (modal.chart) modal.chart.applyOptions(opts);
+});
 
 const UP      = '#10b981';
 const DOWN    = '#ef4444';
@@ -45,7 +60,7 @@ function buildChart(containerId, height) {
   el.style.height = height + 'px';
 
   const chart = LightweightCharts.createChart(el, {
-    ...CHART_OPTS,
+    ...chartTheme(),
     autoSize: true,
   });
 

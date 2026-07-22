@@ -11,6 +11,9 @@ class Config:
     ZERODHA_API_SECRET = os.getenv('ZERODHA_API_SECRET', '')
     ZERODHA_ACCESS_TOKEN = os.getenv('ZERODHA_ACCESS_TOKEN', '')
     PORT = int(os.getenv('PORT', 5002))
+    # Shared secret guarding order-placing endpoints (/api/trade, /close).
+    # When empty those endpoints are UNAUTHENTICATED — set this in production.
+    API_TOKEN = os.getenv('API_TOKEN', '')
 
     # Trading config
     MAX_TRADES_PER_DAY = 3

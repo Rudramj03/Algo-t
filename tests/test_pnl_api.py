@@ -77,3 +77,21 @@ def test_max_trades_per_day_enforced(client):
 
 def test_close_missing_trade_returns_404(client):
     assert client.post('/api/trade/999999/close', json={'exit_price': 100}).status_code == 404
+
+
+def test_double_close_is_rejected_and_pnl_counts_once(client):
+    """Re-closing a trade must not double-count its P&L into the daily stats."""
+    tid = _place(client, entry_price=100, qty=50, direction='BUY').get_json()['trade']['id']
+    first = client.post(f'/api/trade/{tid}/close', json={'exit_price': 120})
+    assert first.status_code == 200
+    assert first.get_json()['trade']['pnl'] == 1000.0
+
+    # A second close of the same trade is rejected...
+    second = client.post(f'/api/trade/{tid}/close', json={'exit_price': 120})
+    assert second.status_code == 409
+    assert second.get_json()['status'] == 'CLOSED'
+
+    # ...and the P&L was only counted once.
+    stats = client.get('/api/stats/today').get_json()
+    assert stats['total_pnl'] == 1000.0
+    assert stats['win_count'] == 1
