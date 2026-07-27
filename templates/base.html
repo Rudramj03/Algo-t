@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>{% block title %}AlgoT — Intraday F&amp;O Engine{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
+  <meta name="theme-color" content="#05070e">
+  <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="{{ asset('css/style.css') }}">
   <script>
     // Apply saved theme before paint to avoid flash
     (function () {
@@ -25,13 +27,14 @@
 </head>
 <body class="dark-theme">
 
-  <!-- Auto-rotating mountain background -->
+  <!-- Auto-rotating mountain background.
+       Image URLs live in CSS so phones only ever fetch the small WebP. -->
   <div id="bg-slideshow" aria-hidden="true">
-    <div class="bg-slide" style="background-image:url('/static/img/mountains/mountain1.jpg')"></div>
-    <div class="bg-slide" style="background-image:url('/static/img/mountains/mountain2.jpg')"></div>
-    <div class="bg-slide" style="background-image:url('/static/img/mountains/mountain3.jpg')"></div>
-    <div class="bg-slide" style="background-image:url('/static/img/mountains/mountain4.jpg')"></div>
-    <div class="bg-slide" style="background-image:url('/static/img/mountains/mountain5.jpg')"></div>
+    <div class="bg-slide bg-slide-1"></div>
+    <div class="bg-slide bg-slide-2"></div>
+    <div class="bg-slide bg-slide-3"></div>
+    <div class="bg-slide bg-slide-4"></div>
+    <div class="bg-slide bg-slide-5"></div>
   </div>
 
   <!-- Particle canvas background -->
@@ -72,16 +75,22 @@
   </nav>
   <div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>
 
-  <!-- Live Price Ticker -->
+  <!-- Live Price Ticker.
+       The track holds two identical groups so the -50% scroll loops seamlessly;
+       fields are addressed by class (not id) because they appear twice. -->
   <div class="ticker-bar" id="ticker-bar">
     <div class="ticker-track" id="ticker-track">
-      <span class="ticker-item">NIFTY 50 <span class="ticker-price" id="ticker-nifty">—</span> <span class="ticker-chg" id="ticker-nifty-chg"></span></span>
-      <span class="ticker-sep">|</span>
-      <span class="ticker-item">SENSEX <span class="ticker-price" id="ticker-sensex">—</span> <span class="ticker-chg" id="ticker-sensex-chg"></span></span>
-      <span class="ticker-sep">|</span>
-      <span class="ticker-item">Trades Today: <span id="ticker-trades">0</span>/3</span>
-      <span class="ticker-sep">|</span>
-      <span class="ticker-item">P&amp;L Today: <span id="ticker-pnl" class="ticker-pnl">₹0.00</span></span>
+      {% for _ in range(2) %}
+      <div class="ticker-group" {% if not loop.first %}aria-hidden="true"{% endif %}>
+        <span class="ticker-item">NIFTY 50 <span class="ticker-price js-tk-nifty">—</span> <span class="ticker-chg js-tk-nifty-chg"></span></span>
+        <span class="ticker-sep">|</span>
+        <span class="ticker-item">SENSEX <span class="ticker-price js-tk-sensex">—</span> <span class="ticker-chg js-tk-sensex-chg"></span></span>
+        <span class="ticker-sep">|</span>
+        <span class="ticker-item">Trades Today: <span class="js-tk-trades">0</span>/3</span>
+        <span class="ticker-sep">|</span>
+        <span class="ticker-item">P&amp;L Today: <span class="ticker-pnl js-tk-pnl">₹0.00</span></span>
+      </div>
+      {% endfor %}
     </div>
   </div>
 
@@ -92,10 +101,10 @@
   <!-- Toast container -->
   <div id="toast-container"></div>
 
-  <!-- Scripts -->
-  <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-  <script src="/static/js/particles.js"></script>
-  <script src="/static/js/main.js"></script>
+  <!-- Scripts (defer: parse-blocking-free, execution order preserved) -->
+  <script defer src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+  <script defer src="{{ asset('js/particles.js') }}"></script>
+  <script defer src="{{ asset('js/main.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

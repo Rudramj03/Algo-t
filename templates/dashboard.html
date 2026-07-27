@@ -266,7 +266,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/lightweight-charts.min.js"></script>
-<script src="/static/js/charts.js"></script>
-<script src="/static/js/dashboard.js"></script>
+<script defer src="{{ asset('js/lightweight-charts.min.js') }}"></script>
+<script defer src="{{ asset('js/charts.js') }}"></script>
+<script defer src="{{ asset('js/dashboard.js') }}"></script>
 {% endblock %}

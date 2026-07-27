@@ -103,8 +103,8 @@ function refreshStats() {
       todayStats = d;
       setEl('stat-pnl', '₹' + (d.total_pnl || 0).toFixed(2));
       setEl('stat-trades', `${d.trade_count || 0} / 3`);
-      setEl('ticker-pnl', '₹' + (d.total_pnl || 0).toFixed(2));
-      setEl('ticker-trades', d.trade_count || 0);
+      setAll('js-tk-pnl', '₹' + (d.total_pnl || 0).toFixed(2));
+      setAll('js-tk-trades', d.trade_count || 0);
       // Update mini-bar
       const bar = document.querySelector('.mini-bar-fill');
       if (bar) bar.style.width = Math.min(100, (d.trade_count / 3) * 100) + '%';
@@ -112,12 +112,19 @@ function refreshStats() {
 }
 
 // ── Market status clock ───────────────────────────────────────────
+// One reusable formatter: building an Intl formatter every second is wasteful
+// on phones, and `new Date(d.toLocaleString(...))` parsed a string each tick.
+const IST_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', hour12: false,
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
 function updateMarketClock() {
   const el = document.getElementById('market-time-sub');
   if (!el) return;
-  const now = new Date();
-  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  const h = ist.getHours(), m = ist.getMinutes(), s = ist.getSeconds();
+  const parts = IST_FMT.formatToParts(new Date());
+  const get = (t) => parseInt(parts.find(p => p.type === t).value, 10);
+  const h = get('hour'), m = get('minute'), s = get('second');
   const open = (h > 9 || (h === 9 && m >= 15)) && (h < 15 || (h === 15 && m <= 30));
   el.textContent = `IST ${pad(h)}:${pad(m)}:${pad(s)}`;
   const dot = document.getElementById('market-dot');
@@ -130,7 +137,23 @@ function updateMarketClock() {
     if (txt) txt.textContent = 'Market Closed';
   }
 }
-setInterval(updateMarketClock, 1000);
+// Timers that idle while the tab is in the background — a phone left on this
+// page shouldn't keep waking for a clock nobody can see.
+const _timers = [];
+function everyVisible(fn, ms) {
+  _timers.push({ fn, ms, id: null });
+  const t = _timers[_timers.length - 1];
+  t.id = setInterval(fn, ms);
+}
+document.addEventListener('visibilitychange', () => {
+  _timers.forEach(t => {
+    clearInterval(t.id);
+    t.id = null;
+    if (!document.hidden) { t.fn(); t.id = setInterval(t.fn, t.ms); }
+  });
+});
+
+everyVisible(updateMarketClock, 1000);
 updateMarketClock();
 
 function updateMarketStatus(open) {
@@ -154,23 +177,17 @@ function updateConnectionBadge(on) {
 
 // ── Ticker update ─────────────────────────────────────────────────
 function updateTicker(data) {
-  if (data.nifty) {
-    setEl('ticker-nifty', fmt(data.nifty.price));
-    const chg = document.getElementById('ticker-nifty-chg');
-    if (chg) {
-      chg.textContent = (data.nifty.change >= 0 ? '+' : '') + data.nifty.change.toFixed(2) +
-                        ' (' + (data.nifty.change_pct >= 0 ? '+' : '') + data.nifty.change_pct.toFixed(2) + '%)';
-      chg.className = 'ticker-chg ' + (data.nifty.change >= 0 ? 'up' : 'dn');
-    }
-  }
-  if (data.sensex) {
-    setEl('ticker-sensex', fmt(data.sensex.price));
-    const chg = document.getElementById('ticker-sensex-chg');
-    if (chg) {
-      chg.textContent = (data.sensex.change >= 0 ? '+' : '') + data.sensex.change.toFixed(2) +
-                        ' (' + (data.sensex.change_pct >= 0 ? '+' : '') + data.sensex.change_pct.toFixed(2) + '%)';
-      chg.className = 'ticker-chg ' + (data.sensex.change >= 0 ? 'up' : 'dn');
-    }
+  for (const sym of ['nifty', 'sensex']) {
+    const d = data[sym];
+    if (!d) continue;
+    setAll(`js-tk-${sym}`, fmt(d.price));
+    const up = d.change >= 0;
+    const text = `${up ? '+' : ''}${d.change.toFixed(2)} ` +
+                 `(${d.change_pct >= 0 ? '+' : ''}${d.change_pct.toFixed(2)}%)`;
+    document.querySelectorAll(`.js-tk-${sym}-chg`).forEach(el => {
+      el.textContent = text;
+      el.className = `ticker-chg js-tk-${sym}-chg ` + (up ? 'up' : 'dn');
+    });
   }
 }
 
@@ -211,18 +228,20 @@ function appendTradeRow(trade) {
   const tr = document.createElement('tr');
   tr.className = 'trade-row';
   tr.id = `trow-${trade.id}`;
+  // data-label drives the stacked-card table layout on mobile — must match
+  // the server-rendered rows in dashboard.html or live rows lose their labels.
   tr.innerHTML = `
-    <td class="mono">${(trade.timestamp||'').slice(0,16)}</td>
-    <td>${trade.symbol}</td>
-    <td><span class="strat-tag">${trade.strategy}</span></td>
-    <td class="${trade.direction==='BUY'?'td-long':'td-short'}">${trade.direction}</td>
-    <td class="mono">${trade.entry_price}</td>
-    <td class="mono">—</td>
-    <td class="mono red-val">${trade.sl_price}</td>
-    <td class="mono green-val">${trade.target_price}</td>
-    <td>${trade.qty}</td>
-    <td class="mono">—</td>
-    <td><span class="status-badge status-open">OPEN</span></td>`;
+    <td class="mono" data-label="Time">${(trade.timestamp||'').slice(0,16)}</td>
+    <td data-label="Symbol">${trade.symbol}</td>
+    <td data-label="Strategy"><span class="strat-tag">${trade.strategy}</span></td>
+    <td class="${trade.direction==='BUY'?'td-long':'td-short'}" data-label="Direction">${trade.direction}</td>
+    <td class="mono" data-label="Entry">${trade.entry_price}</td>
+    <td class="mono" data-label="Exit">—</td>
+    <td class="mono red-val" data-label="Stop Loss">${trade.sl_price}</td>
+    <td class="mono green-val" data-label="Target">${trade.target_price}</td>
+    <td data-label="Qty">${trade.qty}</td>
+    <td class="mono" data-label="P&amp;L">—</td>
+    <td data-label="Status"><span class="status-badge status-open">OPEN</span></td>`;
   tbody.insertBefore(tr, tbody.firstChild);
 }
 
@@ -245,6 +264,11 @@ function showToast(msg, cls = '', duration = 4000) {
 function setEl(id, val) {
   const el = document.getElementById(id);
   if (el) el.textContent = val;
+}
+// Ticker fields are duplicated (marquee needs two identical groups), so they
+// are addressed by class and every copy gets updated.
+function setAll(cls, val) {
+  document.querySelectorAll('.' + cls).forEach(el => { el.textContent = val; });
 }
 function setChg(id, chg, pct) {
   const el = document.getElementById(id);
@@ -305,5 +329,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initThemeToggle();
   initMobileNav();
   refreshStats();
-  setInterval(refreshStats, 30000);
+  everyVisible(refreshStats, 30000);
 });

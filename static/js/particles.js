@@ -3,24 +3,29 @@
   const canvas = document.getElementById('particle-bg');
   if (!canvas) return;
 
-  // Respect users who ask for reduced motion — render nothing, save the CPU.
-  const reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduceMotion) return;
+  const mq = (q) => window.matchMedia && window.matchMedia(q).matches;
 
-  // Mobile / touch devices: fewer particles and no O(n²) connection lines,
-  // which is the expensive part. Keeps phones cool and the battery alive.
-  const isMobile = (window.matchMedia &&
-    window.matchMedia('(max-width: 860px), (pointer: coarse)').matches);
+  // Bail out entirely — and drop the canvas — when the animation would be
+  // unwelcome or too costly:
+  //   • reduced-motion users asked for no animation
+  //   • phones/tablets: a full-viewport per-frame repaint behind a blurred,
+  //     scrolling dashboard is the main source of jank, for pure decoration
+  //   • low-core devices that have better things to do
+  const unwanted = mq('(prefers-reduced-motion: reduce)') ||
+                   mq('(max-width: 860px)') || mq('(pointer: coarse)') ||
+                   (navigator.hardwareConcurrency || 8) <= 4;
+  if (unwanted) { canvas.remove(); return; }
 
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
   let W, H, particles = [];
-  const N = isMobile ? 24 : 60;
-  const drawLines = !isMobile;
+  const N = 60;
+  const drawLines = true;
   const LINK_DIST = 120;
 
   let resizeTimer;
   function resize() {
+    // Cap the backing store at 1x: this is a soft, out-of-focus decorative
+    // layer, so a retina-resolution buffer costs fill rate for nothing.
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
   }
@@ -44,6 +49,8 @@
     this.alpha = rand(0.1, 0.5);
     const hues = [210, 190, 250, 170];
     this.hue = hues[Math.floor(Math.random() * hues.length)];
+    // Built once per reset instead of re-serialised on every frame.
+    this.color = `hsla(${this.hue},70%,60%,${this.alpha})`;
   };
   Particle.prototype.update = function () {
     this.x += this.vx;
@@ -79,7 +86,7 @@
       p.update();
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.hue},70%,60%,${p.alpha})`;
+      ctx.fillStyle = p.color;
       ctx.fill();
     });
     if (drawLines) drawConnections();

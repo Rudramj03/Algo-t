@@ -71,8 +71,41 @@ Covers the Fibonacci engine, risk manager, P&L API, and auth (`tests/`).
 
 ## Deployment
 
-- `deploy/algo-t.nginx.conf` — nginx reverse proxy with WebSocket upgrade
+- `deploy/algo-t.nginx.conf` — nginx reverse proxy with WebSocket upgrade, gzip,
+  and `/static` served straight off disk with long-lived cache headers
 - `ecosystem.config.js` — pm2 process config (gevent worker)
+
+Static URLs are fingerprinted with the file's mtime (`asset()` in `app.py`), so
+CSS/JS can be cached for a year and still update on deploy. The stamps are read
+at startup — **restart the app after changing static files** or clients keep the
+old URL.
+
+## Database backups
+
+`deploy/backup-db.py` takes a consistent snapshot of the live SQLite database
+using sqlite3's online backup API (not a file copy), integrity-checks it,
+refuses to store a backup whose tables are missing, then gzips it into
+`/var/backups/algo-t/`. Cron runs it every 3 hours; 30 days are retained.
+
+```bash
+python3 deploy/backup-db.py     # ad-hoc backup
+ls -t /var/backups/algo-t/      # newest first
+```
+
+Restore (stop the app first so nothing is mid-write):
+
+```bash
+pm2 stop algo-t
+gunzip -c /var/backups/algo-t/algo_trading-YYYYmmdd-HHMMSS.db.gz \
+    > instance/algo_trading.db
+pm2 start algo-t
+```
+
+> The database is **not** in version control (`instance/` is gitignored), so
+> these snapshots are the only copy. `tests/conftest.py` forces an in-memory
+> database and asserts on it before calling `drop_all()` — do not weaken that
+> guard, as an earlier version silently ran the suite against the live file and
+> dropped its tables.
 
 ## Disclaimer
 

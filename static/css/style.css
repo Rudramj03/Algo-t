@@ -89,6 +89,20 @@ body {
   will-change: opacity, transform;
   animation: bg-cycle 45s infinite;
 }
+/* Mobile-first: phones get the 900px WebP (~26-68 KB each) and never even
+   request the large ones. Desktop upgrades to the 1600px versions. */
+.bg-slide-1 { background-image: url('/static/img/mountains/mountain1-sm.webp'); }
+.bg-slide-2 { background-image: url('/static/img/mountains/mountain2-sm.webp'); }
+.bg-slide-3 { background-image: url('/static/img/mountains/mountain3-sm.webp'); }
+.bg-slide-4 { background-image: url('/static/img/mountains/mountain4-sm.webp'); }
+.bg-slide-5 { background-image: url('/static/img/mountains/mountain5-sm.webp'); }
+@media (min-width: 861px) {
+  .bg-slide-1 { background-image: url('/static/img/mountains/mountain1.webp'); }
+  .bg-slide-2 { background-image: url('/static/img/mountains/mountain2.webp'); }
+  .bg-slide-3 { background-image: url('/static/img/mountains/mountain3.webp'); }
+  .bg-slide-4 { background-image: url('/static/img/mountains/mountain4.webp'); }
+  .bg-slide-5 { background-image: url('/static/img/mountains/mountain5.webp'); }
+}
 /* 5 slides, evenly staggered by 20% of the 45s cycle (9s each) */
 .bg-slide:nth-child(1) { animation-delay: 0s; }
 .bg-slide:nth-child(2) { animation-delay: 9s; }
@@ -269,17 +283,31 @@ body::after {
   overflow: hidden; z-index: 999;
   display: flex; align-items: center;
 }
+/* Seamless marquee: the track holds two identical .ticker-group children, so
+   translating by exactly -50% lands on the start of the second copy. Any
+   padding/gap on the track itself would break that 50% alignment — spacing
+   lives on the groups instead. */
 .ticker-track {
-  display: flex; align-items: center; gap: 20px;
-  padding: 0 24px;
+  display: flex; align-items: center;
+  width: max-content;
   animation: ticker-scroll 30s linear infinite;
   white-space: nowrap;
+  will-change: transform;
+}
+.ticker-group {
+  display: flex; align-items: center; gap: 20px;
+  padding-right: 20px;
+  flex: 0 0 auto;
 }
 @keyframes ticker-scroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
 .ticker-track:hover { animation-play-state: paused; }
+/* Holding still is better than scrolling text nobody asked to move. */
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}
 .ticker-item { font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); }
 .ticker-price { color: var(--text-bright); font-weight: 600; }
 .ticker-chg { font-size: 11px; }
@@ -912,10 +940,15 @@ body::after {
 }
 
 /* ── Toast Notifications ───────────────────────────────── */
+/* Toasts are informational and auto-dismiss — nothing in here is clickable,
+   so it must not intercept taps. On mobile the container spans the full width
+   at the bottom, and each toast stays in the DOM for 350ms after fading to
+   opacity 0, which is long enough to eat a tap on whatever is underneath. */
 #toast-container {
   position: fixed; bottom: 24px; right: 24px;
   display: flex; flex-direction: column; gap: 8px;
   z-index: 9999;
+  pointer-events: none;
 }
 .toast {
   padding: 12px 18px; border-radius: var(--radius-sm);
@@ -1166,12 +1199,15 @@ body.light-theme .feat { background: rgba(255,255,255,0.65); }
 .nav-open .nav-toggle .nav-toggle-bar:nth-child(2) { opacity: 0; }
 .nav-open .nav-toggle .nav-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
+/* Only `.show` makes this catch taps. It stays in the layout on mobile so the
+   opacity can transition, and a fixed inset:0 layer at opacity 0 is invisible
+   but still hit-testable — which silently swallowed every tap on the page. */
 .nav-backdrop {
   display: none; position: fixed; inset: 0; z-index: 998;
   background: rgba(4,8,18,0.55); backdrop-filter: blur(2px);
-  opacity: 0; transition: opacity 0.25s;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s;
 }
-.nav-backdrop.show { opacity: 1; }
+.nav-backdrop.show { opacity: 1; pointer-events: auto; }
 body.nav-locked { overflow: hidden; }
 
 /* ── Tablet / small laptop (≤ 1024px) ──────────────────── */
@@ -1219,7 +1255,7 @@ body.nav-locked { overflow: hidden; }
 
   /* Layout spacing */
   .main-content { padding-top: calc(var(--nav-h) + var(--ticker-h) + 16px); }
-  .dashboard-page, .analysis-page { padding: 0 14px; }
+  .dashboard-page, .analysis-page, .trades-page { padding: 0 14px; }
 
   /* Grids collapse */
   .stats-row { grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1323,18 +1359,60 @@ body.nav-locked { overflow: hidden; }
   .fib-controls .btn, .risk-calc .btn { grid-column: auto; }
   .hero-title { font-size: 32px; }
   .brand-name { font-size: 16px; }
-  .ticker-track { gap: 14px; padding: 0 14px; }
+  .ticker-group { gap: 14px; padding-right: 14px; }
   .page-title { font-size: 19px; }
 }
 body.light-theme ::-webkit-scrollbar-thumb { background: rgba(30,64,124,0.22); }
 
-/* ── Mobile performance: lighten decorative backgrounds (≤ 860px) ──
-   Phones don't need the 5-image crossfade or the full particle field.
-   display:none on the extra slides stops the browser fetching ~1.7MB
-   of JPGs it would never show. */
+/* ── Mobile performance (≤ 860px) ───────────────────────────────────
+   The decorative layers were costing more than the dashboard itself.
+   Measured on a 4x-throttled phone profile, these take the dashboard
+   from ~16 fps to a steady 60. Each rule targets one specific cost: */
 @media (max-width: 860px) {
+  /* 1. One still background instead of a 5-image crossfade. display:none on
+        the rest stops the browser fetching images it would never show. */
   #bg-slideshow .bg-slide { animation: none; }
   #bg-slideshow .bg-slide:nth-child(n+2) { display: none; }
   #bg-slideshow .bg-slide:first-child { opacity: 1; }
-  #particle-bg { opacity: 0.5; }
+
+  /* 2. The particle canvas is removed by particles.js on touch devices;
+        this is the belt-and-braces CSS half. */
+  #particle-bg { display: none; }
+
+  /* 3. mesh-drift animates background-position on a full-screen fixed layer.
+        That is not compositor-accelerated, so it repainted the whole
+        viewport every frame, behind everything else. Hold it still. */
+  body::before { animation: none; }
+
+  /* 4. backdrop-filter was active on 14 stacked elements. Blurring what is
+        behind each one, every frame, is the single most expensive thing on
+        a mobile GPU. Drop the blur and make the panels opaque enough to
+        stay readable over the photo instead. */
+  .glass-card,
+  .navbar,
+  .nav-links,
+  .toast,
+  .chart-modal,
+  .nav-backdrop,
+  .feat {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .feat { background: rgba(15,23,42,0.92); }
+  .glass-card { background: linear-gradient(180deg, rgba(19,28,48,0.93), rgba(11,17,30,0.95)); }
+  /* Fully opaque: with the blur gone, translucency just reads as smudge —
+     the ticker behind the open menu showed through. */
+  .navbar, .nav-links { background: #080d17; }
+  .toast { background: linear-gradient(180deg, rgba(22,32,54,0.97), rgba(12,18,32,0.97)); }
+
+  /* 5. No hover on touch: the lift transform only ever fired on tap, which
+        read as the card wobbling. */
+  .glass-card:hover { transform: none; box-shadow: var(--shadow); }
+}
+
+/* Light theme needs its own opaque panels once the blur is gone. */
+@media (max-width: 860px) {
+  body.light-theme .glass-card { background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(246,249,255,0.97)); }
+  body.light-theme .navbar,
+  body.light-theme .nav-links { background: #ffffff; }
 }

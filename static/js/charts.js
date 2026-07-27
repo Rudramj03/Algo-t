@@ -53,11 +53,12 @@ function calcEma(candles, period = 7) {
 }
 
 // ── Build a Lightweight Chart in an element ───────────────────────
-function buildChart(containerId, height) {
+// Height is left to CSS so the responsive rules actually apply — an inline
+// pixel height here used to override the shorter mobile chart size.
+function buildChart(containerId) {
   const el = document.getElementById(containerId);
   if (!el) return null;
   el.innerHTML = '';
-  el.style.height = height + 'px';
 
   const chart = LightweightCharts.createChart(el, {
     ...chartTheme(),
@@ -103,7 +104,7 @@ function initDashboardCharts() {
     return;
   }
   for (const sym of ['nifty', 'sensex']) {
-    const lw = buildChart(`${sym}-chart`, 320);
+    const lw = buildChart(`${sym}-chart`);
     if (!lw) continue;
     charts[sym] = { ...lw, data: [], tf: '15' };
     loadCandles(sym, '15', charts[sym]);
@@ -157,8 +158,7 @@ function openModal(sym, name, tf) {
 
   requestAnimationFrame(() => {
     cnt.innerHTML = '';
-    const h = cnt.clientHeight || window.innerHeight - 120;
-    const lw = buildChart('modal-chart-container', h);
+    const lw = buildChart('modal-chart-container');
     if (!lw) return;
     modal = { ...modal, ...lw };
 

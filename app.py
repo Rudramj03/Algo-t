@@ -30,6 +30,33 @@ log = logging.getLogger(__name__)
 app = Flask(__name__)
 app.config.from_object(Config)
 
+# Static assets are fingerprinted with their mtime by asset() below, so they
+# can be cached hard. Nginx serves /static directly in production; this covers
+# running the app standalone.
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60 * 60 * 24 * 30
+
+
+@app.context_processor
+def _asset_helper():
+    """`asset('css/style.css')` -> '/static/css/style.css?v=<mtime>'.
+
+    The version changes whenever the file does, which lets the cache headers
+    be long-lived without serving anyone a stale bundle after a deploy.
+    """
+    cache: dict = {}
+
+    def asset(path: str) -> str:
+        if path not in cache or app.debug:
+            try:
+                stamp = int(os.path.getmtime(os.path.join(app.static_folder, path)))
+            except OSError:
+                stamp = 0
+            cache[path] = f'/static/{path}?v={stamp}'
+        return cache[path]
+
+    return {'asset': asset}
+
+
 db.init_app(app)
 socketio = SocketIO(app, cors_allowed_origins='*', async_mode='gevent',
                     logger=False, engineio_logger=False)
