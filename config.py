@@ -11,8 +11,12 @@ class Config:
     ZERODHA_API_SECRET = os.getenv('ZERODHA_API_SECRET', '')
     ZERODHA_ACCESS_TOKEN = os.getenv('ZERODHA_ACCESS_TOKEN', '')
     PORT = int(os.getenv('PORT', 5002))
+    # Loopback by default: nginx is the only thing that should reach the app.
+    # Binding 0.0.0.0 publishes it directly on the host's public interface,
+    # bypassing the reverse proxy and its TLS.
+    BIND_HOST = os.getenv('BIND_HOST', '127.0.0.1')
     # Shared secret guarding order-placing endpoints (/api/trade, /close).
-    # When empty those endpoints are UNAUTHENTICATED — set this in production.
+    # Required: those endpoints return 503 until it is set.
     API_TOKEN = os.getenv('API_TOKEN', '')
 
     # Trading config

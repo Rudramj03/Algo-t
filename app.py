@@ -192,18 +192,19 @@ def require_api_token(f):
     """Guard order-placing endpoints with the shared ``API_TOKEN`` secret.
 
     Callers must send it in the ``X-API-Token`` header. If ``API_TOKEN`` is not
-    configured the endpoint stays open (for backward compatibility) but logs a
-    loud warning — set the token in production so live orders can't be placed by
-    anyone who can reach the host.
+    configured the endpoint refuses to serve at all. It used to fall through to
+    the handler instead, which meant a missing token — the default, and what a
+    forgotten .env silently produces — left the trade endpoints writable by
+    anyone who could open a socket to the host.
     """
     @wraps(f)
     def wrapper(*args, **kwargs):
         expected = app.config.get('API_TOKEN', '')
         if not expected:
-            log.warning('API_TOKEN not set — %s is UNAUTHENTICATED; '
-                        'set API_TOKEN to secure live-trading endpoints.',
-                        request.path)
-            return f(*args, **kwargs)
+            log.error('API_TOKEN not configured — refusing %s. '
+                      'Set API_TOKEN in .env to enable trade endpoints.',
+                      request.path)
+            return jsonify({'error': 'trading endpoints not configured'}), 503
         provided = request.headers.get('X-API-Token', '')
         if not (provided and hmac.compare_digest(provided, expected)):
             return jsonify({'error': 'unauthorized'}), 401
@@ -458,4 +459,4 @@ def create_app():
 
 if __name__ == '__main__':
     create_app()
-    socketio.run(app, host='0.0.0.0', port=Config.PORT, debug=False)
+    socketio.run(app, host=Config.BIND_HOST, port=Config.PORT, debug=False)

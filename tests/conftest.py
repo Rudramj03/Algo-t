@@ -44,4 +44,13 @@ def app():
 
 @pytest.fixture
 def client(app):
-    return app.test_client()
+    """A client authorised for the trade endpoints.
+
+    Those endpoints refuse to serve without an API_TOKEN configured, so set one
+    and have the default client present it on every request. Tests that exercise
+    the auth gate itself build their own clients (see test_auth.py).
+    """
+    app.config['API_TOKEN'] = 'test-token'
+    c = app.test_client()
+    c.environ_base['HTTP_X_API_TOKEN'] = 'test-token'
+    return c

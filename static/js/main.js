@@ -11,6 +11,16 @@ if (typeof io === 'undefined') {
 }
 let todayStats = {};
 
+// Everything rendered through innerHTML below comes off the wire (socket
+// payloads / API responses), and those fields are stored verbatim from the
+// request body. Escape before interpolating: a trade symbol of
+// `<img src=x onerror=...>` would otherwise run in every open dashboard.
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+}
+
 // ── Socket event handlers ─────────────────────────────────────────
 socket.on('connect', () => {
   updateConnectionBadge(true);
@@ -202,12 +212,12 @@ function prependSignal(sig, symKey) {
   div.className = `signal-item signal-${dir}`;
   div.innerHTML = `
     <div class="sig-row">
-      <span class="sig-type">${sig.strategy || sig.signal_type || ''}</span>
-      <span class="sig-${dir}">${dir === 'long' ? '▲ LONG' : '▼ SHORT'}</span>
-      <span class="sig-tf">${sig.timeframe || ''}</span>
+      <span class="sig-type">${esc(sig.strategy || sig.signal_type || '')}</span>
+      <span class="sig-${dir === 'long' ? 'long' : 'short'}">${dir === 'long' ? '▲ LONG' : '▼ SHORT'}</span>
+      <span class="sig-tf">${esc(sig.timeframe || '')}</span>
     </div>
     <div class="sig-row sig-row-sub">
-      <span class="sig-sym">${(symKey || '').toUpperCase()}</span>
+      <span class="sig-sym">${esc((symKey || '').toUpperCase())}</span>
       <span class="sig-strength">
         <span class="strength-bar" style="width:${Math.round((sig.strength||0)*60)}px"></span>
         ${Math.round((sig.strength||0)*100)}%
@@ -231,15 +241,15 @@ function appendTradeRow(trade) {
   // data-label drives the stacked-card table layout on mobile — must match
   // the server-rendered rows in dashboard.html or live rows lose their labels.
   tr.innerHTML = `
-    <td class="mono" data-label="Time">${(trade.timestamp||'').slice(0,16)}</td>
-    <td data-label="Symbol">${trade.symbol}</td>
-    <td data-label="Strategy"><span class="strat-tag">${trade.strategy}</span></td>
-    <td class="${trade.direction==='BUY'?'td-long':'td-short'}" data-label="Direction">${trade.direction}</td>
-    <td class="mono" data-label="Entry">${trade.entry_price}</td>
+    <td class="mono" data-label="Time">${esc(String(trade.timestamp||'').slice(0,16))}</td>
+    <td data-label="Symbol">${esc(trade.symbol)}</td>
+    <td data-label="Strategy"><span class="strat-tag">${esc(trade.strategy)}</span></td>
+    <td class="${trade.direction==='BUY'?'td-long':'td-short'}" data-label="Direction">${esc(trade.direction)}</td>
+    <td class="mono" data-label="Entry">${esc(trade.entry_price)}</td>
     <td class="mono" data-label="Exit">—</td>
-    <td class="mono red-val" data-label="Stop Loss">${trade.sl_price}</td>
-    <td class="mono green-val" data-label="Target">${trade.target_price}</td>
-    <td data-label="Qty">${trade.qty}</td>
+    <td class="mono red-val" data-label="Stop Loss">${esc(trade.sl_price)}</td>
+    <td class="mono green-val" data-label="Target">${esc(trade.target_price)}</td>
+    <td data-label="Qty">${esc(trade.qty)}</td>
     <td class="mono" data-label="P&amp;L">—</td>
     <td data-label="Status"><span class="status-badge status-open">OPEN</span></td>`;
   tbody.insertBefore(tr, tbody.firstChild);
