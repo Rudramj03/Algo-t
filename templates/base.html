@@ -6,6 +6,9 @@
   <title>{% block title %}AlgoT — Intraday F&amp;O Engine{% endblock %}</title>
   <meta name="theme-color" content="#05070e">
   <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}">
+  {# Fallback for browsers that skip SVG favicons (Safari), and the icon the
+     browser falls back to on non-HTML URLs like /algo-t.apk. #}
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">

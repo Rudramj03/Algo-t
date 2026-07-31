@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+    <linearGradient id="g" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#60a5fa"/>
-      <stop offset="0.45" stop-color="#22d3ee"/>
+      <stop offset="0.5" stop-color="#22d3ee"/>
       <stop offset="1" stop-color="#a78bfa"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="#0a0f1a"/>
-  <polygon points="32,12 50,22 50,42 32,52 14,42 14,22"
-           fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/>
-  <polygon points="32,23 41,28 41,38 32,43 23,38 23,28"
-           fill="url(#g)" opacity="0.9"/>
+
+  <!-- Three ascending candles. Sizes below are units on this 64 grid; at a 16px favicon
+       render they scale 4:1, so the 9-unit bodies land at ~2.25px and hold, while the
+       3-unit wicks land at ~0.75px and soften. Thicken the wicks before the bodies. -->
+  <g fill="url(#g)" stroke="url(#g)" stroke-width="3" stroke-linecap="round">
+    <line x1="18.5" y1="34" x2="18.5" y2="52"/>
+    <rect x="14" y="38" width="9" height="11" rx="2" stroke="none"/>
+
+    <line x1="32.5" y1="24" x2="32.5" y2="46"/>
+    <rect x="28" y="28" width="9" height="14" rx="2" stroke="none"/>
+
+    <line x1="46.5" y1="12" x2="46.5" y2="36"/>
+    <rect x="42" y="16" width="9" height="16" rx="2" stroke="none"/>
+  </g>
 </svg>
