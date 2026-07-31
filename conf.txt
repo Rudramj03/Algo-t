@@ -1,0 +1,124 @@
+# ==========================================================================
+# Algo-t — nginx vhost
+#
+#   source   : /etc/nginx/sites-available/algo-t.conf
+#   enabled  : /etc/nginx/sites-enabled/algo-t.conf -> sites-available/algo-t.conf
+#   domain   : https://algo.13-61-25-153.sslip.io
+#   upstream : 127.0.0.1:5002 (pm2: algo-t — Flask/gevent via run.py)
+#
+# Snapshot taken 2026-07-31. This is a reference copy — nginx never reads it.
+# Edit the source file above, then: sudo nginx -t && sudo systemctl reload nginx
+# ==========================================================================
+
+# Nginx reverse-proxy for the Algo-T dashboard.
+# Install:  sudo ln -s /var/www/Algo-t/deploy/algo-t.nginx.conf /etc/nginx/sites-available/algo-t.conf
+#           (then enable + run certbot --nginx). The live copy in
+#           /etc/nginx/sites-available/algo-t.conf is what nginx actually reads.
+server {
+    server_name algo.13-61-25-153.sslip.io;
+
+    # ── Compression ───────────────────────────────────────────────────────
+    # nginx.conf's default gzip_proxied=off means proxied upstream responses
+    # were never compressed, and default gzip_types is text/html only.
+    gzip on;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types
+        text/plain text/css text/xml text/javascript
+        application/javascript application/json application/xml
+        image/svg+xml;
+
+    # ── Static assets served off disk, not through Flask ──────────────────
+    # URLs are fingerprinted with ?v=<mtime> by app.py's asset() helper.
+    location ^~ /static/ {
+        alias /var/www/Algo-t/static/;
+        access_log off;
+        try_files $uri =404;
+
+        location ~* \.(?:css|js)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+        location ~* \.(?:webp|jpg|jpeg|png|gif|svg|ico|woff2)$ {
+            expires 30d;
+            add_header Cache-Control "public";
+        }
+        expires 7d;
+    }
+
+    # ── Root favicon ───────────────────────────────────────────────────────
+    # Non-HTML responses carry no <link rel="icon">, so a browser sitting on
+    # /algo-t.apk falls back to /favicon.ico here. Without this it 404s through
+    # to Flask and the tab keeps whatever icon it had cached.
+    # Regenerate with: python3 deploy/make_favicon_ico.py
+    location = /favicon.ico {
+        alias /var/www/Algo-t/static/favicon.ico;
+        access_log off;
+        # No ?v= fingerprint is possible — browsers request this path bare.
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    # ── Android build, served from the root path ───────────────────────────
+    # The file still lives in static/, but the URL handed out is the bare
+    # /algo-t.apk. An exact-match location outranks both the /static/ prefix
+    # and the / proxy, so this never reaches Flask.
+    location = /algo-t.apk {
+        alias /var/www/Algo-t/static/algo-t.apk;
+        access_log off;
+
+        # mime.types has no .apk entry, so without this the response goes out as
+        # application/octet-stream and Android's installer won't offer to open it.
+        default_type application/vnd.android.package-archive;
+        add_header Content-Disposition 'attachment; filename="algo-t.apk"';
+
+        # add_header alone, no `expires` — the pair emits two Cache-Control
+        # headers. Short TTL so a rebuilt APK isn't shadowed by a cached copy;
+        # this URL carries no ?v= fingerprint to fall back on.
+        # no-cache rather than a TTL: this URL has no ?v= fingerprint, so any TTL
+        # lets a rebuilt APK sit behind a stale download. Still 304s on ETag.
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:5002;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # WebSocket upgrade — required for Socket.IO live updates.
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # Long-lived socket connections must not be cut by nginx.
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    listen [::]:443 ssl; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/algo.13-61-25-153.sslip.io/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/algo.13-61-25-153.sslip.io/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+
+server {
+    if ($host = algo.13-61-25-153.sslip.io) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    server_name algo.13-61-25-153.sslip.io;
+
+    listen 80;
+    listen [::]:80;
+    return 404; # managed by Certbot
+
+
+}

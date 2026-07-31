@@ -1,0 +1,122 @@
+==========================================================================
+Algo-t — command reference
+==========================================================================
+Path      : /var/www/Algo-t
+Domain    : https://algo.13-61-25-153.sslip.io
+Port      : 5002 (Flask + gevent, run.py)
+pm2 name  : algo-t
+nginx     : /etc/nginx/sites-available/algo-t.conf  (see conf.txt)
+            template kept in-repo at deploy/algo-t.nginx.conf
+Repo      : git@github.com:Rudramj03/Algo-t.git
+Stack     : Flask 3 · Flask-SocketIO (gevent) · Flask-SQLAlchemy · kiteconnect
+
+
+--------------------------------------------------------------------------
+FIRST-TIME SETUP
+--------------------------------------------------------------------------
+cd /var/www/Algo-t
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # then fill in the Zerodha / Flask keys
+
+
+--------------------------------------------------------------------------
+RUN
+--------------------------------------------------------------------------
+source venv/bin/activate
+python run.py                 # serves on PORT (default 5002)
+
+# production is pm2, not this — see below
+
+
+--------------------------------------------------------------------------
+PM2 (process manager)
+--------------------------------------------------------------------------
+pm2 start ecosystem.config.js       # first time only
+pm2 restart algo-t                  # after changing code OR static files *
+pm2 stop algo-t
+pm2 logs algo-t
+pm2 logs algo-t --lines 200
+pm2 describe algo-t
+pm2 save                            # persist the process list across reboot
+
+* Static URLs are fingerprinted with the file's mtime by asset() in app.py,
+  and the stamps are read at startup. Change a CSS/JS file without a restart
+  and clients keep serving the old URL from cache.
+
+
+--------------------------------------------------------------------------
+SECRETS — .env encryption
+--------------------------------------------------------------------------
+./env-crypt.sh encrypt        # .env -> .env.enc (AES-256-CBC, PBKDF2 250k),
+                              # then shreds the plaintext .env
+./env-crypt.sh decrypt        # .env.enc -> .env — run this BEFORE starting
+
+The passphrase is the only way back. There is no recovery path.
+
+
+--------------------------------------------------------------------------
+DATABASE BACKUP / RESTORE
+--------------------------------------------------------------------------
+python3 deploy/backup-db.py            # ad-hoc snapshot (sqlite online backup)
+ls -t /var/backups/algo-t/             # newest first
+crontab -l                             # cron runs it every 3h, 30 days kept
+
+# restore — stop the app first so nothing is mid-write
+pm2 stop algo-t
+gunzip -c /var/backups/algo-t/algo_trading-YYYYmmdd-HHMMSS.db.gz \
+    > instance/algo_trading.db
+pm2 start algo-t
+
+The database is gitignored (instance/), so these snapshots are the only copy.
+
+
+--------------------------------------------------------------------------
+TESTS
+--------------------------------------------------------------------------
+pip install -r requirements-dev.txt
+pytest
+pytest tests/test_fibonacci.py -v      # a single file
+
+tests/conftest.py forces an in-memory DB and asserts on it before drop_all().
+Do not weaken that guard — an earlier version ran the suite against the live
+file and dropped its tables.
+
+
+--------------------------------------------------------------------------
+NGINX / TLS
+--------------------------------------------------------------------------
+sudo nano /etc/nginx/sites-available/algo-t.conf
+sudo nginx -t                                   # always test before reloading
+sudo systemctl reload nginx
+sudo tail -f /var/log/nginx/error.log
+
+# first install (already done)
+sudo ln -s /etc/nginx/sites-available/algo-t.conf /etc/nginx/sites-enabled/
+sudo certbot --nginx -d algo.13-61-25-153.sslip.io
+
+sudo certbot certificates
+sudo certbot renew --dry-run
+
+
+--------------------------------------------------------------------------
+ASSETS
+--------------------------------------------------------------------------
+python3 deploy/make_favicon_ico.py     # regenerate static/favicon.ico
+
+
+--------------------------------------------------------------------------
+CHECKS
+--------------------------------------------------------------------------
+curl -s localhost:5002/api/market | head       # app answers directly
+curl -I https://algo.13-61-25-153.sslip.io     # through nginx + TLS
+ss -tlnp | grep 5002
+
+
+--------------------------------------------------------------------------
+GIT
+--------------------------------------------------------------------------
+git status
+git add -A && git commit -m "message"
+git push origin main
+git log --oneline -10
